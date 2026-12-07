@@ -44,29 +44,56 @@ body {font-family: sans-serif; font-size: 14px;}
 
 <h1 style="color:black">Gioco di ragionamento - Bulls and cows</h1>
 
-<p style="color:blue;">
-Si può giocare anche fra due o più giocatori, ognuno dal proprio smartphone. Tutti iniziano il gioco contemporaneamente. Ognuno prende tanti punti quanti sono i suoi tentativi per individuare il proprio numero segreto. Al giocatore che individua il numero segreto nel minor tempo viene tolto un punto. Il gioco termina quando tutti hanno individuato il proprio numero segreto o hanno raggiunto 10 tentativi. Il giocatore col punteggio minore vince.
-</p><br>
+Lo scopo del gioco è individuare un numero segreto, per mezzo di successivi tentativi. Ad ogni tentativo il giocatore propone un un numero che viene confrontato con il numero segreto, a cui è attribuita una valutazione che indica il numero di cifre del numero proposto che compaiono nel numero segreto in posizione esatta, e il numero di cifre del numero proposto che compaiono nel numero segreto in posizione sbagliata. Per mezzo di queste informazioni, proponendo numeri via via sempre più mirati, il giocatore deve scoprire il numero segreto con il numero minimo di tentativi.<br>
 
-<p> <big><span style="font-weight: bold;">REGOLE<br></span></big><br>
-Bulls and cows is a lot like the commercial game Mastermind, but using digit numbers instead of coloured pegs.<br>
-Each guess is marked according to how many bulls (that is correct digits in correct locations) and how many cows (that is correct digits but in the wrong position) are present in the guess, but not counting the digits already counted in previous bulls and cows. <strong>E.g. <span style="background-color: rgb(255, 255, 153);">N=xy--, G=x-y-: 1b1c. N=xx--, G=x---: 1b. N=xx--, G=--x-: 1c. N=-x--, G=xx--: 1b. N=-x--, G=--xx: 1c. N=xx--, G=x-xx: 1b1c.</span> </strong> The number of bulls and cows for each guess is displayed to the right of the guess.<br><br><big>
-<span style="font-weight: bold;">STRATEGIA - SINTESI</span></big><br><br>
-<span style="font-weight: bold;">1. GIOCO CON RIPETIZIONI:</span><br>
-1°: 2 coppie (AABB)<br>
-2°: 1 coppia<br>
-- se 1° ha almeno 1 bull, ripeti una delle 2 coppie precedenti nella stessa posizione (AACD)<br>
-- se 1° non ha bull ma almeno un cow, ripeti una delle 2 coppie precedenti  in diversa posizione (BBCD)<br>
-- se 1° non ha bull né cow, indica una coppia diversa dalle 2 precedenti (CCDE)<br>
-3°: strategia naturale: coerenza, informazione, intuito.<br><br>
-<span style="font-weight: bold;">2. GIOCO SENZA RIPETIZIONI:</span><br>
-1°: casuale (ABCD)<br>
-2°: <br>
-- se 1°: 10, 11, 01, 02: ripeti 1 cifra, nello stesso posto se 1° ha un bull (AEFG), altrimenti in un posto diverso (EAFG)<br>
-- altrimenti: strategia naturale: coerenza, informazione, intuito.<br>
-3°:<br>
-- se 1°-2°: 01-01, 01-02, 02-01: ripeti 1 cifra del 1° e 1 cifra del 2°, la stessa del 1° ripetuta nel 2° se 02-01 cow (FHAI), un'altra negli altri casi (FHBI)<br>
-- altrimenti: strategia naturale: coerenza, informazione, intuito.<br></p>
+<p> <big><span style="font-weight: bold;">VALUTAZIONE<br></span></big><br>
+
+Si inizia col conteggio dei bull, a partire dalla prima cifra del numero proposto.<br>
+Se la prima cifra del numero proposto:<br>
+- è uguale alla prima cifra del numero segreto: si attribuisce un bull e si cancella quella cifra dal numero segreto e dal numero proposto<br>
+- è diversa dalla prima cifra del numero segreto: non si attribuisce alcun bull<br>
+Si procede allo stesso modo, in successione, per tutte le cifre del numero proposto.<br>
+Si prosegue poi col conteggio dei cow, a partire dalla prima cifra non cancellata del numero proposto.<br>
+Se la prima cifra non cancellata del numero proposto:<br>
+- è uguale a una delle cifre non cancellate del numero segreto: si attribuisce un cow e si cancella quella cifra dal numero segreto e dal numero proposto<br>
+- è diversa da tutte le cifre non cancellate del numero segreto: non si attribuisce alcun cow<br>
+Si procede allo stesso modo, in successione, per tutte le cifre non cancellate del numero proposto, confrontandole con le cifre non ancora cancellate del numero segreto.<br>
+In sintesi, nel conteggio i bull si contano prima dei cow, e ogni singola cifra del numero segreto e del numero proposto che dà un bull o un cow deve essere considerata una sola volta.<br>
+La valutazione del numero proposto è data da due numeri: il primo è la somma dei bull e il secondo la somma dei cow ottenuti col confronto.<br>
+
+<p> <big><span style="font-weight: bold;">ESEMPI<br></span></big><br>
+
+(numero segreto, tentativo, valutazione)<br><br>
+N=2703, T=2571: 11 (1 bull, 1 cow)<br><br>
+N=7738, T=7190: 10 (1 bull, 0 cow)<br><br>
+N=0071, T=3509: 01 (0 bull, 1 cow)<br><br>
+N=0714, T=7738: 10 (1 bull, 0 cow)<br><br>
+N=3910, T=4499: 01 (0 bull, 1 cow)<br><br>
+N=3371, T=3033: 11 (1 bull, 1 cow)<br><br>
+N=1134, T=1567: 10 (1 bull, 0 cow)<br><br>
+Il gioco finisce quando il giocatore scopre il numero e la valutazione è 40 se il numero segreto è di 4 cifre o 50 se il numero segreto è di 5 cifre.<br>
+
+<p> <big><span style="font-weight: bold;">NUMERO SEGRETO<br></span></big><br>
+
+Questo programma, a scelta del giocatore, può generare numeri segreti di 4 o 5 cifre, con cifre tutte diverse fra loro, oppure può permettere, oltre ai numeri con cifre tutte diverse fra loro, anche numeri con ripetizioni delle stesse cifre.<br>
+
+<p> <big><span style="font-weight: bold;">ESEMPI<br></span></big><br>
+
+2894, 0374, 83971 (senza ripetizione cifre)<br><br>
+2393, 0000, 69199 (con ripetizione cifre)<br><br>
+Scoprire i numeri segreti in cui le cifre possono essere ripetute è più difficile rispetto ai numeri segreti in cui la ripetizione delle cifre non è ammessa.<br>
+
+<p> <big><span style="font-weight: bold;">CONTRO IL COMPUTER<br></span></big><br>
+
+Si può giocare anche contro il computer: dopo aver scoperto il numero segreto con un certo numero di tentativi, si accede al B&S solver, che cercherà di scoprire il numero segreto in base alla valutazione dei suoi precedenti tentativi.<br>
+Il giocatore, dopo aver settato sul B&S solver le stesse impostazioni (numero delle cifre del numero segreto, ripetizione delle cifre sì/no), assumendo come numero segreto lo stesso numero segreto che ha precedentemente scoperto, deve attribuire la valutazione a ogni tentativo del B&S solver, e avviare il successivo tentativo.<br>
+Il gioco finisce quando il B&S solver scopre il numero e la valutazione è 40 o 50. Chi, fra giocatore e B&S solver, scopre il numero segreto col minor numero di tentativi ha vinto.<br>
+
+<p> <big><span style="font-weight: bold;">CON PIÙ GIOCATORI<br></span></big><br>
+
+Si può giocare anche fra due o più giocatori, ognuno dal proprio telefono. Tutti iniziano il gioco contemporaneamente. Ognuno prende tanti punti quanti sono i suoi tentativi per individuare il proprio numero segreto. Al giocatore che individua il numero segreto nel minor tempo viene tolto un punto. Al giocatore che non individua il numero segreto in 13 tentativi vengono assegnati 14 punti. Il gioco termina quando tutti hanno individuato il proprio numero segreto o hanno raggiunto 13 tentativi. Il giocatore col punteggio minore vince.<br>
+Si può anche giocare una partita su più turni, p. es. tanti turni quanti sono i giocatori: alla fine dei turni vince il giocatore con punteggio complessivo minore.<br><br>
+
 
 	<form>
 	<button type="submit" id='b_1' class="bb_1"  >GIOCA</button>		<!-- inserisce bottone nel DOM. L'etichetta Ã¨ interna al bottone. type="submit" ricarica la pagina -->

@@ -63,7 +63,7 @@ body.touch .solo_pc_txt {display: none;}
 <div style="margin-left: 10px; margin-right: 10px;">
 
 <div id="gioco">
-<canvas id="canvas" width="400" height="400"></canvas>
+<canvas id="canvas" width="400" height="430"></canvas>
 <div id="avvio">
   <h2>SNAKE</h2>
   <div class="solo_touch">
@@ -81,7 +81,7 @@ body.touch .solo_pc_txt {display: none;}
 </div>
 <br>
 <h3 style="color:black">Il serpente mangia le mele e cresce. Se si morde la coda o tocca i bordi muore. Ogni mela mangiata vale 1 punto.</h3>
-<h3 style="color:black">Si pu&ograve; giocare anche fra pi&ugrave; giocatori: chi fa pi&ugrave; punti vince; a parit&agrave; di punti vince chi ha il tempo minore.</h3>
+<h3 style="color:black">Si pu&ograve; giocare anche fra pi&ugrave; giocatori: chi fa pi&ugrave; punti vince; a parit&agrave; di punti vince chi ha mangiato le mele nel tempo minore (indicato sullo schermo).</h3>
 <p><span class="solo_pc_txt">(muovi premendo le frecce)</span><span class="solo_touch_txt">(tocca il campo di gioco: sopra/sotto il serpente se va in orizzontale, a sinistra/a destra del serpente se va in verticale; oppure scorri il dito sul campo)</span><p>
 <br>
 
@@ -99,14 +99,17 @@ if (isTouch) {document.body.className += " touch";}
 // Dimensioni "logiche" del campo: restano 400x400 anche se sul telefono il campo viene ingrandito/rimpicciolito
 width = 400;
 height = 400;
+// Sopra il campo c'è una striscia (intestazione) per Tempo e Punti: così il serpente non può mai coprirli
+INTESTAZIONE = 30;
+altezzaTotale = height + INTESTAZIONE;
 
 // Adatta la risoluzione del canvas a quella dello schermo (immagine nitida anche sui telefoni)
 function adattaCanvas() {
 lato = canvas.getBoundingClientRect().width || width;
 dpr = window.devicePixelRatio || 1;
 canvas.width = Math.round(lato * dpr);
-canvas.height = Math.round(lato * dpr);
-ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);		// si continua a disegnare in coordinate 0..400
+canvas.height = Math.round(lato * altezzaTotale / width * dpr);
+ctx.setTransform(canvas.width / width, 0, 0, canvas.width / width, 0, 0);		// si continua a disegnare in coordinate 0..400
 disegna();
 }
 
@@ -130,6 +133,7 @@ ctx.fillRect(width - blockSize, 0, blockSize, height);
 // Tempo di gioco (in millisecondi): le pause non vengono contate
 tempoAccumulato = 0;		// tempo dei tratti di gioco già conclusi (prima di una pausa)
 inizioTratto = 0;			// istante in cui è iniziato il tratto di gioco in corso
+tempoUltimaMela = 0;		// tempo di gioco al momento in cui è stata mangiata l'ultima mela (è quello mostrato sullo schermo)
 function tempoGioco() {
 return tempoAccumulato + (stato === "gioco" ? Date.now() - inizioTratto : 0);
 }
@@ -145,11 +149,11 @@ return Math.floor(sec / 60) + ":" + (sec % 60 < 10 ? "0" : "") + (sec % 60);
 function drawScore() {
 ctx.font = "20px Courier";
 ctx.fillStyle = "Black";
-ctx.textBaseline = "top";
+ctx.textBaseline = "middle";
 ctx.textAlign = "left";
-ctx.fillText("Tempo: " + formattaTempo(tempoGioco()), blockSize, blockSize);
+ctx.fillText("Tempo: " + formattaTempo(tempoUltimaMela), 2, INTESTAZIONE / 2);
 ctx.textAlign = "right";
-ctx.fillText("Punti: " + score, width - blockSize, blockSize);
+ctx.fillText("Punti: " + score, width - 2, INTESTAZIONE / 2);
 };
 
 // Draw a circle
@@ -232,6 +236,7 @@ return false;
 this.segments.unshift(newHead);
 if (newHead.equal(apple.position)) {
 score++;
+tempoUltimaMela = tempoGioco();		// registra il momento in cui è stata mangiata la mela
 apple.move();
 } else {														// segue -pag288
 this.segments.pop();
@@ -305,12 +310,15 @@ avvio =document.getElementById("avvio");
 
 // Disegna tutta la scena
 function disegna() {
-ctx.clearRect(0, 0, width, height);
-drawScore();
+ctx.clearRect(0, 0, width, altezzaTotale);
+drawScore();						// nell'intestazione, sopra il campo
+ctx.save();
+ctx.translate(0, INTESTAZIONE);		// il campo di gioco è disegnato sotto l'intestazione
 snake.draw();
 apple.draw();
 drawBorder();
 if (stato === "finito") {scrittaGameOver();}
+ctx.restore();
 }
 
 // Un passo del gioco - VELOCITà AUMENTA col punteggio						(anche p254)
@@ -340,6 +348,7 @@ if (stato === "finito" && secondiAttesa() > 0) {return;}		// troppo presto dopo 
 if (timerId) {clearTimeout(timerId);}
 score = 0;
 tempoAccumulato = 0;
+tempoUltimaMela = 0;
 inizioTratto = Date.now();
 snake = new Snake();
 apple = new Apple();
@@ -407,7 +416,7 @@ return;
 r = campo.getBoundingClientRect();
 scala = r.width / width;									// px dello schermo per unità del campo (il campo può essere ingrandito)
 testaX = r.left + (snake.segments[0].col + 0.5) * blockSize * scala;	// centro della testa, in coordinate dello schermo
-testaY = r.top + (snake.segments[0].row + 0.5) * blockSize * scala;
+testaY = r.top + (INTESTAZIONE + (snake.segments[0].row + 0.5) * blockSize) * scala;
 dir = snake.ultimaDirezione();
 if (dir === "left" || dir === "right") {
 snake.setDirection(y0 < testaY ? "up" : "down");			// tocco sopra il serpente = su, sotto = giù

@@ -28,6 +28,28 @@ a:hover {
 .bb_0 {font-family: Courier; letter-spacing: 2px; font-size: 300%}
 
 body {font-family: sans-serif;}
+
+/* --- SNAKE: campo di gioco adattabile --- */
+#gioco {position: relative; width: 400px; max-width: 100%;}		/* su PC resta 400x400 come prima */
+#canvas {display: block; width: 100%; height: auto; touch-action: none;
+         -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;}
+body.touch #gioco {width: 100%;}								/* su telefono occupa tutta la larghezza */
+body.touch {touch-action: manipulation;}						/* niente zoom col doppio tap */
+
+/* schermata iniziale (sopra il campo di gioco) */
+#avvio {position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+        background: rgba(255,255,255,0.93); border: 2px solid grey;
+        display: flex; flex-direction: column; justify-content: center; align-items: center;
+        text-align: center; padding: 12px; box-sizing: border-box; cursor: pointer;
+        font-size: 15px; line-height: 1.4em;}
+#avvio h2 {margin: 0 0 0.5em 0; font-family: Courier; letter-spacing: 2px;}
+#avvio .tasto {margin-top: 0.8em; background: yellow; border: 1px solid #999; padding: 0.4em 1.2em; font-weight: bold;}
+#avvio .solo_touch {display: none;}
+body.touch #avvio .solo_touch {display: block;}
+body.touch #avvio .solo_pc {display: none;}
+.solo_touch_txt {display: none;}
+body.touch .solo_touch_txt {display: inline;}
+body.touch .solo_pc_txt {display: none;}
  </style>
 
 <nav>
@@ -38,15 +60,29 @@ body {font-family: sans-serif;}
 
 <!-- USA QUESTO FILE HTML COME TEMPLATE - INSERISCI    SCRIPT    DEI NUOVI PROGRAMMI DA QUI IN POI -->
 <body>
-<div style="margin-left: 10px;">
+<div style="margin-left: 10px; margin-right: 10px;">
 
-<canvas id="canvas" width="400" height="400"></canvas><br><br>
-<button type="button" style = 'position:relative; left:12%' class='bb_1' onClick="premi('up')" >Su</button><br><br>
-<button type="button" style = 'position:relative; left:4%' class='bb_1' onClick="premi('left')" >Sx</button>  &nbsp;&nbsp;
-<button type="button" style = 'position:relative; left:10%'class='bb_1' onClick="premi('right')" >Dx</button><br><br>
-<button type="button" style = 'position:relative; left:12%' class='bb_1' onClick="premi('down')" >Giu</button><br><br>
-<h3 style="color:black">Il serpente mangia le mele e cresce. Se si morde la coda o tocca i bordi muore.</h3>
-<p>(muovi premendo le frecce o clickando i bottoni)<p>
+<div id="gioco">
+<canvas id="canvas" width="400" height="400"></canvas>
+<div id="avvio">
+  <h2>SNAKE</h2>
+  <div class="solo_touch">
+    Il serpente si muove da solo.<br>
+    <b>Tocca questo riquadro</b> per farlo girare:<br>
+    se va in orizzontale, tocca <b>sopra</b> o <b>sotto</b> il serpente;<br>
+    se va in verticale, tocca <b>a sinistra</b> o <b>a destra</b> del serpente.<br>
+    Puoi anche <b>scorrere il dito</b> sul riquadro nella direzione voluta.
+  </div>
+  <div class="solo_pc">
+    Muovi il serpente con i <b>tasti freccia</b>.
+  </div>
+  <div class="tasto"><span class="solo_touch_txt">Tocca per iniziare</span><span class="solo_pc_txt">Clicca o premi una freccia per iniziare</span></div>
+</div>
+</div>
+<br>
+<h3 style="color:black">Il serpente mangia le mele e cresce. Se si morde la coda o tocca i bordi muore. Ogni mela mangiata vale 1 punto.</h3>
+<h3 style="color:black">Si pu&ograve; giocare anche fra pi&ugrave; giocatori: chi fa pi&ugrave; punti vince; a parit&agrave; di punti vince chi ha il tempo minore.</h3>
+<p><span class="solo_pc_txt">(muovi premendo le frecce)</span><span class="solo_touch_txt">(tocca il campo di gioco: sopra/sotto il serpente se va in orizzontale, a sinistra/a destra del serpente se va in verticale; oppure scorri il dito sul campo)</span><p>
 <br>
 
 <script>
@@ -56,9 +92,23 @@ body {font-family: sans-serif;}
 canvas = document.getElementById("canvas");
 ctx = canvas.getContext("2d");
 
-// Get the width and height from the canvas element
-width = canvas.width;
-height = canvas.height;
+// Riconosce i dispositivi touch (telefono, tablet) e adatta la pagina
+isTouch = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
+if (isTouch) {document.body.className += " touch";}
+
+// Dimensioni "logiche" del campo: restano 400x400 anche se sul telefono il campo viene ingrandito/rimpicciolito
+width = 400;
+height = 400;
+
+// Adatta la risoluzione del canvas a quella dello schermo (immagine nitida anche sui telefoni)
+function adattaCanvas() {
+lato = canvas.getBoundingClientRect().width || width;
+dpr = window.devicePixelRatio || 1;
+canvas.width = Math.round(lato * dpr);
+canvas.height = Math.round(lato * dpr);
+ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);		// si continua a disegnare in coordinate 0..400
+disegna();
+}
 
 // Work out the width and height in blocks
 blockSize = 10;
@@ -77,13 +127,29 @@ ctx.fillRect(0, 0, blockSize, height);
 ctx.fillRect(width - blockSize, 0, blockSize, height);
 };
 
-// Draw the score in the top-left corner
+// Tempo di gioco (in millisecondi): le pause non vengono contate
+tempoAccumulato = 0;		// tempo dei tratti di gioco già conclusi (prima di una pausa)
+inizioTratto = 0;			// istante in cui è iniziato il tratto di gioco in corso
+function tempoGioco() {
+return tempoAccumulato + (stato === "gioco" ? Date.now() - inizioTratto : 0);
+}
+function fermaTempo() {
+tempoAccumulato = tempoGioco();
+}
+function formattaTempo(ms) {			// es. 75000 -> "1:15"
+sec = Math.floor(ms / 1000);
+return Math.floor(sec / 60) + ":" + (sec % 60 < 10 ? "0" : "") + (sec % 60);
+}
+
+// Draw the time in the top-left corner and the score in the top-right corner
 function drawScore() {
 ctx.font = "20px Courier";
 ctx.fillStyle = "Black";
-ctx.textAlign = "left";
 ctx.textBaseline = "top";
-ctx.fillText("Score: " + score, blockSize, blockSize);
+ctx.textAlign = "left";
+ctx.fillText("Tempo: " + formattaTempo(tempoGioco()), blockSize, blockSize);
+ctx.textAlign = "right";
+ctx.fillText("Punti: " + score, width - blockSize, blockSize);
 };
 
 // Draw a circle
@@ -133,6 +199,7 @@ new Block(5, 5)
 ];
 this.direction = "right";
 this.nextDirection = "right";
+this.coda = [];			// direzioni richieste e non ancora eseguite (max 2): due tocchi rapidi non vanno persi
 };
 
 // Draw a square for each segment of the snake's body
@@ -144,9 +211,11 @@ else this.segments[i].drawSquare('blue');
 };
 
 // Moving the Snake - Create a new head and add it to the beginning of the snake to move the snake in its current direction
+// Restituisce false se il serpente ha urtato (game over)
 Snake.prototype.move = function () {
 head = this.segments[0];
 newHead= 0
+if (this.coda.length > 0) {this.nextDirection = this.coda.shift();}
 this.direction = this.nextDirection;
 if (this.direction === "right") {
 newHead = new Block(head.col + 1, head.row);
@@ -158,8 +227,7 @@ newHead = new Block(head.col - 1, head.row);
 newHead = new Block(head.col, head.row - 1);
 }
 if (this.checkCollision(newHead)) {		// this indica l'oggetto snake (su cui chiama il metodo checkCollision) non una proprietà dell'oggetto snake
-gameOver();
-return;
+return false;
 }
 this.segments.unshift(newHead);
 if (newHead.equal(apple.position)) {
@@ -168,6 +236,7 @@ apple.move();
 } else {														// segue -pag288
 this.segments.pop();
 }
+return true;
 };
 
 // Check if the snake's new head has collided with the wall or itself
@@ -186,18 +255,17 @@ selfCollision = true;
 return wallCollision || selfCollision;
 };
 
+// Direzione dopo l'ultima svolta già richiesta (serve per i tocchi rapidi in sequenza)
+Snake.prototype.ultimaDirezione = function () {
+return this.coda.length > 0 ? this.coda[this.coda.length - 1] : this.nextDirection;
+};
+
 // Set the snake's next direction based on the keyboard
 Snake.prototype.setDirection = function (newDirection) {		// qui newDirection è parametro della funzione, non la variabile newDirection = directions[event.which]
-if (this.direction === "up" && newDirection === "down") {
-return;
-} else if (this.direction === "right" && newDirection === "left") {
-return;
-} else if (this.direction === "down" && newDirection === "up") {
-return;
-} else if (this.direction === "left" && newDirection === "right") {
-return;
-}
-this.nextDirection = newDirection;
+ultima = this.ultimaDirezione();
+opposte = {up: "down", down: "up", left: "right", right: "left"};
+if (newDirection === ultima || newDirection === opposte[ultima]) {return;}	// niente inversione di marcia né comandi inutili
+if (this.coda.length < 2) {this.coda.push(newDirection);}
 };
 
 // Creating the Apple - The Apple constructor
@@ -210,62 +278,213 @@ Apple.prototype.draw = function () {
 this.position.drawCircle("LimeGreen");					// this.position indica l'oggetto block(x,y) (su cui chiama il metodo drawCircle) non una proprietà dell'oggetto apple
 };
 
-// Move the apple to a new random location - CON CONTTOLLO NON SOVRAPPOSIZIONE SERPENTE 
+// Move the apple to a new random location - CON CONTROLLO NON SOVRAPPOSIZIONE SERPENTE
+// (ripete l'estrazione finché la casella scelta non è occupata da nessun blocco del serpente)
 Apple.prototype.move = function () {
+do {
 randomCol = Math.floor(Math.random() * (widthInBlocks - 2)) + 1;
 randomRow = Math.floor(Math.random() * (heightInBlocks - 2)) + 1;
-for(i=0; i<snake.segments.length;i++){						// Controlla non sovrapposizione con blocchi del serpente =snake.segments ==> oggetti Block {col: x, row: y}
-if((snake.segments[i].col===randomCol)&&(snake.segments[i].row===randomRow)){apple.move()}
-else break
-}//For
-this.position = new Block(randomCol, randomRow);
+nuova = new Block(randomCol, randomRow);
+occupata = false;
+for (var i = 0; i < snake.segments.length; i++) {
+if (snake.segments[i].equal(nuova)) {occupata = true; break;}
+}
+} while (occupata);
+this.position = nuova;
 };
 
 // Create the snake and apple objects
 snake = new Snake();
 apple = new Apple();
 
-// Pass an animation function to setInterval - VELOCITà AUMENTA						(anche p254)
-passo= function () {
+// Stato del gioco: "attesa" (schermata iniziale), "gioco", "finito"
+stato = "attesa";
+timerId = null;
+inPausa = false;
+avvio =document.getElementById("avvio");
+
+// Disegna tutta la scena
+function disegna() {
 ctx.clearRect(0, 0, width, height);
 drawScore();
-snake.move();
 snake.draw();
 apple.draw();
 drawBorder();
-if (snake.checkCollision(newHead)===true){return} else		// impedisce il rinnovo del cilso se snake collide
-clearInterval(intervalId);		// ogni ciclo cancella setInterval
-intervalId = setInterval(passo, 100-2*score)	// poi ogni ciclo richiama setInterval col tempo aggiornato
+if (stato === "finito") {scrittaGameOver();}
 }
-intervalId = setInterval(passo, 100-2*score)
+
+// Un passo del gioco - VELOCITà AUMENTA col punteggio						(anche p254)
+// (setTimeout al posto di setInterval: ad ogni passo si fissa il nuovo intervallo)
+passo = function () {
+if (!snake.move()) {gameOver(); return;}
+disegna();
+timerId = setTimeout(passo, Math.max(40, 100 - 2*score));	// non scende sotto 40 ms
+}
+
+// Schermo sempre acceso durante la partita (Wake Lock API: funziona sui browser recenti e solo su siti https)
+schermoAcceso = null;
+function tieniSchermoAcceso() {
+if (!("wakeLock" in navigator) || schermoAcceso) {return;}
+navigator.wakeLock.request("screen").then(function(w) {
+schermoAcceso = w;
+w.addEventListener("release", function() {schermoAcceso = null;});
+}).catch(function() {});		// se non è disponibile, il gioco funziona lo stesso
+}
+function lasciaSpegnereSchermo() {
+if (schermoAcceso) {schermoAcceso.release(); schermoAcceso = null;}
+}
+
+// Avvia (o riavvia) una partita
+function iniziaPartita() {
+if (stato === "finito" && secondiAttesa() > 0) {return;}		// troppo presto dopo il Game Over: il tocco viene ignorato
+if (timerId) {clearTimeout(timerId);}
+score = 0;
+tempoAccumulato = 0;
+inizioTratto = Date.now();
+snake = new Snake();
+apple = new Apple();
+stato = "gioco";
+avvio.style.display = "none";
+disegna();
+tieniSchermoAcceso();
+timerId = setTimeout(passo, 100);
+}
 
 // Convert keycodes to directions
 directions = {37: "left", 38: "up", 39: "right", 40: "down"};
 
 // The keydown handler for handling direction key presses
-document.addEventListener("keydown", function() {
+document.addEventListener("keydown", function(event) {
 newDirection = directions[event.which];
-if (newDirection !== undefined) {snake.setDirection(newDirection)};
-if(event.which===37 || event.which===38 || event.which===39 || event.which===40){event.preventDefault()};	// impedisce che la pagine scorra premendo le 4 arrow
+if (newDirection === undefined) {return;}
+event.preventDefault();		// impedisce che la pagine scorra premendo le 4 arrow
+if (stato !== "gioco") {iniziaPartita(); return;}		// una freccia avvia (o riavvia) la partita
+snake.setDirection(newDirection);
 })
 
+// Click col mouse sulla schermata iniziale o sul Game Over: (ri)avvia
+document.getElementById("gioco").addEventListener("click", function() {
+if (stato !== "gioco") {iniziaPartita();}
+});
+
+// ---------------- COMANDI TOUCH (telefono) ----------------
+// I tocchi valgono SOLO dentro il quadrato di gioco (fuori, la pagina si comporta normalmente).
+// Tap: se il serpente va in orizzontale, tocco sopra il serpente = su, sotto = giù;
+//      se va in verticale, tocco a sinistra del serpente = sinistra, a destra = destra.
+// Swipe (scorrimento del dito sul campo): il serpente va nella direzione dello scorrimento.
+campo = document.getElementById("gioco");
+tocco = null;
+
+campo.addEventListener("touchstart", function(e) {
+t = e.touches[0];
+tocco = {x: t.clientX, y: t.clientY};
+e.preventDefault();				// niente scorrimento della pagina né zoom quando si tocca il campo
+}, {passive: false});
+
+campo.addEventListener("touchmove", function(e) {
+e.preventDefault();
+}, {passive: false});
+
+campo.addEventListener("touchend", function(e) {
+if (!tocco) {return;}
+e.preventDefault();
+t = e.changedTouches[0];
+dx = t.clientX - tocco.x;
+dy = t.clientY - tocco.y;
+x0 = tocco.x; y0 = tocco.y;
+tocco = null;
+if (stato !== "gioco") {
+if (Math.abs(dx) < 15 && Math.abs(dy) < 15) {iniziaPartita();}		// un tocco (non uno scorrimento) avvia/riavvia
+return;
+}
+soglia = 25;							// px: oltre questa distanza è uno swipe
+if (Math.abs(dx) > soglia || Math.abs(dy) > soglia) {
+if (Math.abs(dx) > Math.abs(dy)) {snake.setDirection(dx > 0 ? "right" : "left");}
+else {snake.setDirection(dy > 0 ? "down" : "up");}
+return;
+}
+// è un tap: decide in base alla posizione del tocco rispetto alla testa del serpente
+r = campo.getBoundingClientRect();
+scala = r.width / width;									// px dello schermo per unità del campo (il campo può essere ingrandito)
+testaX = r.left + (snake.segments[0].col + 0.5) * blockSize * scala;	// centro della testa, in coordinate dello schermo
+testaY = r.top + (snake.segments[0].row + 0.5) * blockSize * scala;
+dir = snake.ultimaDirezione();
+if (dir === "left" || dir === "right") {
+snake.setDirection(y0 < testaY ? "up" : "down");			// tocco sopra il serpente = su, sotto = giù
+} else {
+snake.setDirection(x0 < testaX ? "left" : "right");		// tocco a sinistra del serpente = sinistra, a destra = destra
+}
+}, {passive: false});
+
+campo.addEventListener("touchcancel", function() {tocco = null;});
+
 // Ending the Game - Clear the interval and display Game Over text	 			-pag286
-function gameOver() {
-clearInterval(intervalId);
+function scrittaGameOver() {
 ctx.font = "60px Courier";
 ctx.fillStyle = "Black";
 ctx.textAlign = "center";
 ctx.textBaseline = "middle";
 ctx.fillText("Game Over", width / 2, height / 2);
+ctx.font = "18px Courier";
+attesa = secondiAttesa();
+if (attesa > 0) {
+ctx.fillText("Nuova partita fra " + attesa + " s", width / 2, height / 2 + 50);
+} else {
+ctx.fillText(isTouch ? "Tocca per ricominciare" : "Freccia o click per ricominciare", width / 2, height / 2 + 50);
+}
+}
+
+// Dopo il Game Over bisogna aspettare 5 secondi prima di poter ricominciare:
+// così un tocco dato per sbaglio subito dopo non cancella punti e tempo della partita appena finita
+ATTESA_DOPO_GAME_OVER = 5000;		// millisecondi
+fineUltimaPartita = 0;
+timerAttesa = null;
+function secondiAttesa() {
+return Math.max(0, Math.ceil((fineUltimaPartita + ATTESA_DOPO_GAME_OVER - Date.now()) / 1000));
+}
+
+function gameOver() {
+if (timerId) {clearTimeout(timerId); timerId = null;}
+fermaTempo();
+stato = "finito";
+fineUltimaPartita = Date.now();
+lasciaSpegnereSchermo();
+disegna();
+// aggiorna il conto alla rovescia ogni secondo, finché si può ricominciare
+clearInterval(timerAttesa);
+timerAttesa = setInterval(function() {
+disegna();
+if (stato !== "finito" || secondiAttesa() === 0) {clearInterval(timerAttesa);}
+}, 250);
 return
 };
 
+// Se il gioco va in secondo piano (telefono bloccato, cambio app) la partita si mette in pausa
+document.addEventListener("visibilitychange", function() {
+if (document.hidden && stato === "gioco") {
+clearTimeout(timerId); timerId = null; fermaTempo(); stato = "attesa"; inPausa = true;
+lasciaSpegnereSchermo();
+avvio.style.display = "flex";
+avvio.querySelector(".tasto").innerHTML = isTouch ? "Pausa - tocca per continuare" : "Pausa - clicca per continuare";
+}
+});
 
-// The keydown handler for  PREMI BOTTONE
-premi=function (direzione) {
-newDirection = direzione;
-if (newDirection !== undefined) {snake.setDirection(direzione);}};
+// Riprende la partita dopo la pausa (senza azzerarla)
+nuovaPartita = iniziaPartita;
+iniziaPartita = function () {
+if (inPausa) {
+inPausa = false;
+stato = "gioco"; avvio.style.display = "none";
+inizioTratto = Date.now();
+tieniSchermoAcceso();
+timerId = setTimeout(passo, 300);
+return;
+}
+nuovaPartita();
+};
 
+window.addEventListener("resize", adattaCanvas);
+adattaCanvas();
 
 </script>
 </div>
